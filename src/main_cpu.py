@@ -8,10 +8,18 @@ import tifffile
 class CPUDebayer:
     """CPU-optimized Bayer pattern demosaicing"""
 
-    def __init__(self, pattern="RGGB", image_bit_clipmax=65535):
+    def __init__(
+        self,
+        pattern="RGGB",
+        image_bit_clipmax=65535,
+        image_dtype=np.uint16,
+        convolution_mode="reflect",
+    ):
         """Initialize with Bayer pattern type"""
         self.pattern = pattern
         self.image_bit_clipmax = image_bit_clipmax
+        self.image_dtype = image_dtype
+        self.convolution_mode = convolution_mode
         self._setup_masks()
 
     def _setup_masks(self):
@@ -51,7 +59,9 @@ class CPUDebayer:
 
         # Interpolate each channel
         for i, kernel in enumerate([kernels["r"], kernels["g"], kernels["b"]]):
-            rgb[:, :, i] = ndimage.convolve(rgb[:, :, i], kernel, mode="reflect")
+            rgb[:, :, i] = ndimage.convolve(
+                rgb[:, :, i], kernel, mode=self.convolution_mode
+            )
 
         # Restore original values
         rgb[r_y::2, r_x::2, 0] = img[r_y::2, r_x::2]
@@ -59,7 +69,7 @@ class CPUDebayer:
             rgb[g_y::2, g_x::2, 1] = img[g_y::2, g_x::2]
         rgb[b_y::2, b_x::2, 2] = img[b_y::2, b_x::2]
 
-        return np.clip(rgb, 0, self.image_bit_clipmax).astype(np.uint16)
+        return np.clip(rgb, 0, self.image_bit_clipmax).astype(self.image_dtype)
 
 
 def process_image(filepath, pattern="GRBG"):
